@@ -1,0 +1,29 @@
+# ============================================================
+# MAS Testing System — Python Dependencies
+# Ollama local LLM + EmbeddingGemma + LangGraph + FAISS
+# ============================================================
+
+# ── LangChain / LangGraph ──────────────────────────────────
+langchain>=0.2.0
+langchain-core>=0.2.0
+langchain-community>=0.2.0
+langgraph>=0.1.0
+
+# ── Ollama REST client ─────────────────────────────────────
+requests>=2.31.0               # used by OllamaClient — no extra SDK needed
+
+# ── Embeddings: EmbeddingGemma via HuggingFace ────────────
+transformers>=4.40.0
+torch>=2.2.0                   # CPU; swap for torch+cu121 on CUDA machines
+sentence-transformers>=2.7.0
+huggingface-hub>=0.23.0
+
+# ── Vector store ──────────────────────────────────────────
+faiss-cpu>=1.8.0
+
+# ── PDF processing ────────────────────────────────────────
+pypdf>=4.2.0
+
+# ── Utilities ─────────────────────────────────────────────
+python-dotenv>=1.0.0
+pydantic>=2.7.0
