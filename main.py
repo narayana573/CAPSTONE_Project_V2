@@ -46,8 +46,8 @@ def _sanitize_filename(name: str) -> str:
 
 
 def _save_generated_code(code: str, state: AgentState) -> str:
-    """Save generated code to generated_tests/scenarios/ and return the file path."""
-    base_dir = Path("generated_tests")
+    """Save generated code to playwright/generated_tests/scenarios/ and return the file path."""
+    base_dir = Path("playwright") / "generated_tests"
     scenarios_dir = base_dir / "scenarios"
     scenarios_dir.mkdir(parents=True, exist_ok=True)
 
@@ -66,6 +66,28 @@ def _save_generated_code(code: str, state: AgentState) -> str:
     path.write_text(code, encoding="utf-8")
     logger.info(f"  Saved generated code → {path}")
     return str(path)
+
+
+def _persist_approved_playwright_project(code: str, state: AgentState, output_dir: Path) -> None:
+    """Persist the approved Playwright project and a copy of generated tests.
+
+    * Saves an audit copy of the approved code.
+    * Writes the full framework into the playwright/ folder.
+    * Writes a copy in the output directory for easy review.
+    """
+    # Persist approved code for audit / history
+    approved_path = _save_generated_code(code, state)
+    logger.info(f"  Approved code persisted → {approved_path}")
+
+    # Write the full Playwright framework into the project's playwright/ folder.
+    _write_playwright_js_files(code, Path("playwright"))
+    logger.info("  Playwright project generated under playwright/ (approved code)")
+
+    # Also keep a copy of the output in the pipeline's output folder.
+    tests_dir = output_dir / "tests"
+    tests_dir.mkdir(parents=True, exist_ok=True)
+    _write_playwright_js_files(code, tests_dir)
+    logger.info(f"  Playwright JS tests → {tests_dir}/")
 
 
 # ── Graph builder ──────────────────────────────────────────────────────────
@@ -90,9 +112,9 @@ def build_graph(extractor: RequirementExtractor,
             attempt=attempt,
         )
 
-        # Persist generated code to disk (for later review/run).
-        code_path = _save_generated_code(code, state)
-        return {**state, "generated_code": code, "generated_code_path": code_path, "attempt": attempt}
+        # Keep the generated code in memory until it is approved by Agent C.
+        # Only approved code will be persisted as a full Playwright project.
+        return {**state, "generated_code": code, "attempt": attempt}
 
     def node_critique(state: AgentState) -> AgentState:
         logger.info("═══ Agent C │ Quality Critic ═══")
@@ -166,10 +188,15 @@ async def run_pipeline(pdf_path: str, output_dir: str = "output") -> None:
     scenarios_path.write_text(json.dumps(final_state["scenarios"], indent=2), encoding="utf-8")
     logger.info(f"  Scenarios → {scenarios_path}")
 
-    tests_dir = Path(output_dir) / "tests"
-    tests_dir.mkdir(parents=True, exist_ok=True)
-    _write_playwright_js_files(final_state["generated_code"], tests_dir)
-    logger.info(f"  Playwright JS tests → {tests_dir}/")
+    if final_state.get("status") == "approved":
+        logger.info("  ✅ Agent C approved the code — writing final Playwright project...")
+        _persist_approved_playwright_project(final_state["generated_code"], final_state, Path(output_dir))
+    else:
+        logger.info("  ⏳ Code not approved (yet) — saving latest draft for review.")
+        tests_dir = Path(output_dir) / "tests"
+        tests_dir.mkdir(parents=True, exist_ok=True)
+        _write_playwright_js_files(final_state["generated_code"], tests_dir)
+        logger.info(f"  Playwright JS draft → {tests_dir}/")
 
     if final_state.get("known_issues"):
         issues_path = Path(output_dir) / "KNOWN_ISSUES.md"
